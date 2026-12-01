@@ -49,18 +49,68 @@ func prepareSelectFields(
 		if columnData.Fields == nil {
 			source = append(source, column)
 		} else {
-			nestedFields, nestedSelectFields, err := prepareNestedSelectField(ctx, columnData.Fields, postProcessor, column)
+			_, nestedSelectFields, err := prepareNestedSelectField(ctx, columnData.Fields, postProcessor, column)
 			if err != nil {
 				return nil, nil, err
 			}
 			field.Fields = nestedSelectFields
-			source = append(source, nestedFields...)
+			// Fetch the whole object and pick the selected fields in
+			// extractDocument. If only the selected sub-fields were requested,
+			// Elasticsearch would drop every object that has none of them, so
+			// an object whose selected fields are all missing would disappear
+			// from the result instead of being returned with null fields.
+			source = append(source, column)
 		}
 
 		selectedFields[fieldName] = field
 	}
 
 	return source, selectedFields, nil
+}
+
+// selectedSourcePaths returns the _source path of every selected scalar field,
+// without the object and nested fields that contain them. A _source filtered
+// by these paths holds no field that was not selected, but it also drops every
+// object that has none of the selected fields.
+func selectedSourcePaths(fields schema.QueryFields, parentField string) ([]string, error) {
+	paths := make([]string, 0, len(fields))
+	for _, fieldData := range fields {
+		columnData, err := fieldData.AsColumn()
+		if err != nil {
+			return nil, schema.UnprocessableContentError(
+				"relationship has not been supported yet",
+				map[string]interface{}{"value": fieldData},
+			)
+		}
+		column := columnData.Column
+		if parentField != "" {
+			column = parentField + "." + column
+		}
+		if columnData.Fields == nil {
+			paths = append(paths, column)
+			continue
+		}
+		nestedPaths, err := selectedNestedSourcePaths(columnData.Fields, column)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, nestedPaths...)
+	}
+	return paths, nil
+}
+
+func selectedNestedSourcePaths(field schema.NestedField, parentField string) ([]string, error) {
+	switch nestedField := field.Interface().(type) {
+	case *schema.NestedObject:
+		return selectedSourcePaths(nestedField.Fields, parentField)
+	case *schema.NestedArray:
+		return selectedNestedSourcePaths(nestedField.Fields, parentField)
+	default:
+		return nil, schema.UnprocessableContentError(
+			"invalid nested field",
+			map[string]any{"value": field},
+		)
+	}
 }
 
 // prepareNestedSelectField prepares the nested select field for the given context.

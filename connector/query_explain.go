@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"encoding/json"
+	"sort"
 
 	"github.com/hasura/ndc-elasticsearch/types"
 	"github.com/hasura/ndc-sdk-go/v2/connector"
@@ -21,6 +22,28 @@ func (c *Connector) QueryExplain(ctx context.Context, configuration *types.Confi
 	return response, nil
 }
 
+// prepareElasticsearchExplainQuery prepares the query for an explain request.
+// It is the query that executeQuery runs, except that _source lists only the
+// selected scalar fields. A query fetches whole object and nested fields and
+// picks the selected fields itself, but the explain response returns the raw
+// search hits, so with the whole objects it would hold fields that were not
+// selected.
+func prepareElasticsearchExplainQuery(ctx context.Context, request *schema.QueryRequest, state *types.State, index string) (map[string]interface{}, error) {
+	dslQuery, err := prepareElasticsearchQuery(ctx, request, state, index)
+	if err != nil {
+		return nil, err
+	}
+	if len(request.Query.Fields) != 0 {
+		source, err := selectedSourcePaths(request.Query.Fields, "")
+		if err != nil {
+			return nil, err
+		}
+		sort.Strings(source)
+		dslQuery["_source"] = source
+	}
+	return dslQuery, nil
+}
+
 func executeQueryExplainRequest(ctx context.Context, state *types.State, request *schema.QueryRequest, span trace.Span) (*schema.ExplainResponse, error) {
 	ctx = context.WithValue(ctx, "postProcessor", &types.PostProcessor{})
 	logger := connector.GetLogger(ctx)
@@ -29,7 +52,7 @@ func executeQueryExplainRequest(ctx context.Context, state *types.State, request
 	prepareContext, prepareSpan := state.Tracer.Start(ctx, "prepare_elasticsearch_query_explain")
 	defer prepareSpan.End()
 
-	dslQuery, err := prepareElasticsearchQuery(prepareContext, request, state, index)
+	dslQuery, err := prepareElasticsearchExplainQuery(prepareContext, request, state, index)
 	if err != nil {
 		prepareSpan.SetStatus(codes.Error, err.Error())
 		return nil, err

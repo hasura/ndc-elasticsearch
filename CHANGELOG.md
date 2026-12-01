@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix relationship lookups when the join key is null on some source rows. An equality lookup whose join key is null matches no documents for that source row, and the other source rows still get their matches, instead of the whole request failing with `field name is null or empty`. This does not make equality match null values; to test whether a field is null, use `is_null`.
+- Fix object and nested fields that are absent, null or an empty array in the document. They are returned as an empty array instead of a single object whose fields are all null.
+- Fix object and nested fields dropping objects that contain none of the selected fields. The connector now fetches the whole object and selects the fields itself, so such an object is returned with the selected fields set to null. Query explain still asks Elasticsearch for the selected fields only, and query debug logs and trace events record the number of row sets and rows instead of the raw Elasticsearch response, so neither shows fields that were not selected.
+
 ## [2.1.0]
 
 - Migrate to NDC Go SDK v2 (`github.com/hasura/ndc-sdk-go/v2` v2.3.2) and NDC spec v0.2: capabilities report `schema.NDCVersion`, aggregate functions are emitted as `custom` definitions, `token_count` is represented as `int32` (the `integer` representation was removed), and foreign keys moved from collections to object types. Adds `Connector.Close`.
