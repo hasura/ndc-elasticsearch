@@ -68,6 +68,51 @@ func prepareSelectFields(
 	return source, selectedFields, nil
 }
 
+// selectedSourcePaths returns the _source path of every selected scalar field,
+// without the object and nested fields that contain them. A _source filtered
+// by these paths holds no field that was not selected, but it also drops every
+// object that has none of the selected fields.
+func selectedSourcePaths(fields schema.QueryFields, parentField string) ([]string, error) {
+	paths := make([]string, 0, len(fields))
+	for _, fieldData := range fields {
+		columnData, err := fieldData.AsColumn()
+		if err != nil {
+			return nil, schema.UnprocessableContentError(
+				"relationship has not been supported yet",
+				map[string]interface{}{"value": fieldData},
+			)
+		}
+		column := columnData.Column
+		if parentField != "" {
+			column = parentField + "." + column
+		}
+		if columnData.Fields == nil {
+			paths = append(paths, column)
+			continue
+		}
+		nestedPaths, err := selectedNestedSourcePaths(columnData.Fields, column)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, nestedPaths...)
+	}
+	return paths, nil
+}
+
+func selectedNestedSourcePaths(field schema.NestedField, parentField string) ([]string, error) {
+	switch nestedField := field.Interface().(type) {
+	case *schema.NestedObject:
+		return selectedSourcePaths(nestedField.Fields, parentField)
+	case *schema.NestedArray:
+		return selectedNestedSourcePaths(nestedField.Fields, parentField)
+	default:
+		return nil, schema.UnprocessableContentError(
+			"invalid nested field",
+			map[string]any{"value": field},
+		)
+	}
+}
+
 // prepareNestedSelectField prepares the nested select field for the given context.
 // It recursively prepares the select fields for nested objects and arrays.
 func prepareNestedSelectField(
