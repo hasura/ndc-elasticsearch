@@ -49,12 +49,17 @@ func prepareSelectFields(
 		if columnData.Fields == nil {
 			source = append(source, column)
 		} else {
-			nestedFields, nestedSelectFields, err := prepareNestedSelectField(ctx, columnData.Fields, postProcessor, column)
+			_, nestedSelectFields, err := prepareNestedSelectField(ctx, columnData.Fields, postProcessor, column)
 			if err != nil {
 				return nil, nil, err
 			}
 			field.Fields = nestedSelectFields
-			source = append(source, nestedFields...)
+			// Fetch the whole object and pick the selected fields in
+			// extractDocument. If only the selected sub-fields were requested,
+			// Elasticsearch would drop every object that has none of them, so
+			// an object whose selected fields are all missing would disappear
+			// from the result instead of being returned with null fields.
+			source = append(source, column)
 		}
 
 		selectedFields[fieldName] = field

@@ -384,4 +384,6 @@ E2E=1 go test -tags e2e -count=1 -timeout 30m -v ./e2e/relationships
   object without the join key, an unmatched key, and a document that mixes
   matched, repeated, unmatched and keyless objects. Objects without a join key
   are kept and get an empty relationship, and the other objects in the same
-  request still get their matches.
+  request still get their matches. The same checks run with only the join key
+  selected, with and without the relationship, so an object that has none of the
+  selected fields is still returned with a null key.
