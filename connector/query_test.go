@@ -278,3 +278,28 @@ func sortSourceArray(query map[string]interface{}) (map[string]interface{}, erro
 	query["_source"] = source
 	return query, nil
 }
+
+func TestHandleCollectionArgumentsSearchAfter(t *testing.T) {
+	tests := []struct {
+		name     string
+		argument schema.Argument
+		want     map[string]interface{}
+	}{
+		{
+			name:     "a value is passed through",
+			argument: schema.NewArgumentLiteral([]interface{}{"ann"}).Encode(),
+			want:     map[string]interface{}{"search_after": []interface{}{"ann"}},
+		},
+		{
+			name:     "null is left out",
+			argument: schema.NewArgumentLiteral(nil).Encode(),
+			want:     map[string]interface{}{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := handleCollectionArguments(map[string]schema.Argument{"search_after": tt.argument})
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
