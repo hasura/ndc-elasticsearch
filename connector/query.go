@@ -106,15 +106,19 @@ func executeQuery(ctx context.Context, state *types.State, request *schema.Query
 		responseContext, responseSpan := state.Tracer.Start(ctx, "prepare_ndc_response")
 		defer responseSpan.End()
 
+		addSpanEvent(responseSpan, logger, "prepare_ndc_response", map[string]any{
+			"elasticsearch_response": res,
+		})
 		rowSets = prepareResponseWithVariables(responseContext, res)
-		addSpanEvent(responseSpan, logger, "prepare_ndc_response", rowSetSummary(rowSets))
 	} else {
 		responseContext, responseSpan := state.Tracer.Start(ctx, "prepare_ndc_response")
 		defer responseSpan.End()
 
+		addSpanEvent(responseSpan, logger, "prepare_ndc_response", map[string]any{
+			"elasticsearch_response": res,
+		})
 		result := prepareResponse(responseContext, res)
 		rowSets = append(rowSets, *result)
-		addSpanEvent(responseSpan, logger, "prepare_ndc_response", rowSetSummary(rowSets))
 		responseSpan.End()
 	}
 	return rowSets, nil

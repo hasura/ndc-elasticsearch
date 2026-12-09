@@ -2,7 +2,13 @@
   "_source": [
     "aircraft",
     "code",
-    "route"
+    "route.arrival_airport.location.coordinates.elevation",
+    "route.arrival_airport.location.country",
+    "route.arrival_airport.location.state",
+    "route.arrival_airport.name",
+    "route.arrival_airport.runways",
+    "route.arrival_airport.terminals",
+    "route.travel_time"
   ],
   "query": {
     "bool": {

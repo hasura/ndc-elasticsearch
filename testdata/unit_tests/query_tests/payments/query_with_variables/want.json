@@ -8,7 +8,8 @@
               "_id",
               "customer_id",
               "timestamp",
-              "transaction_details",
+              "transaction_details.currency",
+              "transaction_details.item_id",
               "transaction_id"
             ],
             "size": 100

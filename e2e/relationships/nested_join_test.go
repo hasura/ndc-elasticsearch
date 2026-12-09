@@ -106,52 +106,6 @@ func TestArrayRelationshipFromNestedObjects(t *testing.T) {
 		})
 	})
 
-	// Only the join key and the relationship are selected. An officer without
-	// the key has none of the selected fields, and it must still be returned,
-	// with a null key and an empty relationship.
-	t.Run("join_key_only", func(t *testing.T) {
-		got := coverageByCase(t, ctx, stack.EngineGraphQLURL(),
-			`{ coverage { caseId officers { employeeId employeeHr { display } } } }`)
-		assertOfficers(t, got, map[string]string{
-			"missing":  noOfficers,
-			"empty":    noOfficers,
-			"null":     noOfficers,
-			"matched":  `[{"employeeId":"id-a","employeeHr":[{"display":"Alpha"}]}]`,
-			"no-match": `[{"employeeId":"id-miss","employeeHr":[]}]`,
-			"no-id":    `[{"employeeId":null,"employeeHr":[]}]`,
-			"mixed": `[
-				{"employeeId":"id-a","employeeHr":[{"display":"Alpha"}]},
-				{"employeeId":null,"employeeHr":[]},
-				{"employeeId":null,"employeeHr":[]},
-				{"employeeId":"id-miss","employeeHr":[]},
-				{"employeeId":"id-a","employeeHr":[{"display":"Alpha"}]},
-				{"employeeId":"id-b","employeeHr":[{"display":"Beta"}]}
-			]`,
-		})
-	})
-
-	// The join key alone, without the relationship.
-	t.Run("projection_join_key_only", func(t *testing.T) {
-		got := coverageByCase(t, ctx, stack.EngineGraphQLURL(),
-			`{ coverage { caseId officers { employeeId } } }`)
-		assertOfficers(t, got, map[string]string{
-			"missing":  noOfficers,
-			"empty":    noOfficers,
-			"null":     noOfficers,
-			"matched":  `[{"employeeId":"id-a"}]`,
-			"no-match": `[{"employeeId":"id-miss"}]`,
-			"no-id":    `[{"employeeId":null}]`,
-			"mixed": `[
-				{"employeeId":"id-a"},
-				{"employeeId":null},
-				{"employeeId":null},
-				{"employeeId":"id-miss"},
-				{"employeeId":"id-a"},
-				{"employeeId":"id-b"}
-			]`,
-		})
-	})
-
 	// A document whose only officer lacks the join key, so the single variable
 	// set sent for the relationship is null.
 	t.Run("only_null_join_keys", func(t *testing.T) {

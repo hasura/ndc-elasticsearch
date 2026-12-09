@@ -1,6 +1,8 @@
 {
   "_source": [
-    "route"
+    "route.arrival_airport.name",
+    "route.departure_airport.name",
+    "route.travel_time"
   ],
   "query": {
     "range": {
