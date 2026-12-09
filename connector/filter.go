@@ -175,21 +175,85 @@ func handleExpressionUnaryComparisonOperator(expr *schema.ExpressionUnaryCompari
 			column.FieldPath = append(column.FieldPath, column.Name)
 		}
 
-		fieldName := strings.Join(column.FieldPath, ".")
-		value := map[string]interface{}{
-			"field": fieldName,
-		}
-		filter := map[string]interface{}{"bool": map[string]interface{}{"must_not": map[string]interface{}{"exists": value}}}
-		var err error
-		filter, err = prepareNestedQuery(state, filter, fieldName, collection)
-		if err != nil {
-			return nil, err
-		}
-		return filter, nil
+		return isNullQuery(state, strings.Join(column.FieldPath, "."), collection)
 	}
 	return nil, schema.UnprocessableContentError("invalid unary comparison operator", map[string]any{
 		"operator": expr.Operator,
 	})
+}
+
+// isNullQuery matches documents where fieldName is missing or null.
+func isNullQuery(state *types.State, fieldName string, collection string) (map[string]interface{}, error) {
+	filter := map[string]interface{}{"bool": map[string]interface{}{"must_not": map[string]interface{}{
+		"exists": map[string]interface{}{"field": fieldName},
+	}}}
+	return prepareNestedQuery(state, filter, fieldName, collection)
+}
+
+// nullLiteralQuery builds the query for a comparison with a literal null, such
+// as `_eq: null` in GraphQL. Elasticsearch rejects a null in a leaf query, so
+// the comparison is rewritten:
+//   - term, match and match_phrase with null match documents where the field is
+//     missing or null, the same as is_null.
+//   - terms keeps its non-null values and also matches documents where the
+//     field is missing or null if the list contains null.
+//   - any other operator with null matches no documents.
+//
+// A null variable is handled in replaceVariables instead and always matches no
+// documents, so that a source row without a join key joins to nothing.
+// handled is false when the value has no null to rewrite.
+func nullLiteralQuery(
+	operator string,
+	value interface{},
+	fieldPath string,
+	queryField string,
+	state *types.State,
+	collection string,
+) (filter map[string]interface{}, handled bool, err error) {
+	if operator == "terms" {
+		values, isList := value.([]interface{})
+		if !isList {
+			if value == nil {
+				return matchNoneQuery(), true, nil
+			}
+			return nil, false, nil
+		}
+		nonNull := make([]interface{}, 0, len(values))
+		for _, v := range values {
+			if v != nil {
+				nonNull = append(nonNull, v)
+			}
+		}
+		if len(nonNull) == len(values) {
+			return nil, false, nil
+		}
+		isNull, err := isNullQuery(state, fieldPath, collection)
+		if err != nil || len(nonNull) == 0 {
+			return isNull, true, err
+		}
+		terms, err := prepareNestedQuery(state, map[string]interface{}{"terms": map[string]interface{}{queryField: nonNull}}, fieldPath, collection)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]interface{}{"bool": map[string]interface{}{
+			"should": []map[string]interface{}{terms, isNull},
+		}}, true, nil
+	}
+
+	if value != nil {
+		return nil, false, nil
+	}
+	switch operator {
+	case "term", "match", "match_phrase":
+		filter, err := isNullQuery(state, fieldPath, collection)
+		return filter, true, err
+	default:
+		return matchNoneQuery(), true, nil
+	}
+}
+
+func matchNoneQuery() map[string]interface{} {
+	return map[string]interface{}{"match_none": map[string]interface{}{}}
 }
 
 // handleExpressionBinaryComparisonOperator processes the binary comparison operator expression.
@@ -218,6 +282,12 @@ func handleExpressionBinaryComparisonOperator(
 		return nil, schema.UnprocessableContentError("invalid binary comaparison operator", map[string]any{
 			"expression": expr.Operator,
 		})
+	}
+
+	if scalar, ok := expr.Value.Interface().(*schema.ComparisonValueScalar); ok {
+		if filter, handled, err := nullLiteralQuery(expr.Operator, scalar.Value, fieldPath, bestFieldOrSubField, state, collection); handled {
+			return filter, err
+		}
 	}
 
 	value, err := evalComparisonValue(expr.Value, bestFieldOrSubField, expr.Operator)

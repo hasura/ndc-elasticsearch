@@ -103,3 +103,16 @@ func TestNonNullFalsyJoinKeysAreKept(t *testing.T) {
 		{"term": {"employeeId": false}}
 	]`, variableFilters(t, query, variableSets))
 }
+
+func TestNullRangeVariableBecomesMatchNone(t *testing.T) {
+	query := map[string]interface{}{"range": map[string]interface{}{"timestamp": types.Variable("$window")}}
+	variableSets := []schema.QueryRequestVariablesElem{
+		{"$window": map[string]interface{}{"gte": "2024-01-01"}},
+		{"$window": nil},
+	}
+
+	assert.JSONEq(t, `[
+		{"range": {"timestamp": {"gte": "2024-01-01"}}},
+		{"match_none": {}}
+	]`, variableFilters(t, query, variableSets))
+}
