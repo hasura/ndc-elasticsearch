@@ -105,10 +105,11 @@ func replaceVariables(input interface{}, variableSet map[string]interface{}) (in
 			// A null variable is a join key that the source row does not have,
 			// so it matches no document, not even one whose field is null (a
 			// literal null is handled in nullLiteralQuery and does match those).
-			// Elasticsearch rejects these leaf queries with a null value, and one rejected
-			// filter fails every variable set in the request, so replace the
-			// leaf with a query that matches nothing. The filter keeps its
-			// position, so the other variable sets still get their own rows.
+			// Elasticsearch rejects these leaf queries with a null value, and
+			// one rejected filter fails every variable set in the request, so
+			// replace the leaf with a query that matches nothing. The filter
+			// keeps its position, so the other variable sets still get their
+			// own rows.
 			return matchNoneQuery(), nil
 		}
 		result := make(map[string]interface{})

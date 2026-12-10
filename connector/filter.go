@@ -184,10 +184,14 @@ func handleExpressionUnaryComparisonOperator(expr *schema.ExpressionUnaryCompari
 
 // isNullQuery matches documents where fieldName is missing or null.
 func isNullQuery(state *types.State, fieldName string, collection string) (map[string]interface{}, error) {
-	filter := map[string]interface{}{"bool": map[string]interface{}{"must_not": map[string]interface{}{
+	return prepareNestedQuery(state, isNullLeaf(fieldName), fieldName, collection)
+}
+
+// isNullLeaf is isNullQuery without the nested queries around it.
+func isNullLeaf(fieldName string) map[string]interface{} {
+	return map[string]interface{}{"bool": map[string]interface{}{"must_not": map[string]interface{}{
 		"exists": map[string]interface{}{"field": fieldName},
 	}}}
-	return prepareNestedQuery(state, filter, fieldName, collection)
 }
 
 // nullLiteralQuery builds the query for a comparison with a literal null, such
@@ -227,17 +231,18 @@ func nullLiteralQuery(
 		if len(nonNull) == len(values) {
 			return nil, false, nil
 		}
-		isNull, err := isNullQuery(state, fieldPath, collection)
-		if err != nil || len(nonNull) == 0 {
-			return isNull, true, err
+		filter := isNullLeaf(fieldPath)
+		if len(nonNull) != 0 {
+			filter = map[string]interface{}{"bool": map[string]interface{}{"should": []map[string]interface{}{
+				{"terms": map[string]interface{}{queryField: nonNull}},
+				filter,
+			}}}
 		}
-		terms, err := prepareNestedQuery(state, map[string]interface{}{"terms": map[string]interface{}{queryField: nonNull}}, fieldPath, collection)
-		if err != nil {
-			return nil, true, err
-		}
-		return map[string]interface{}{"bool": map[string]interface{}{
-			"should": []map[string]interface{}{terms, isNull},
-		}}, true, nil
+		// Wrap both clauses in one nested query, so that for a nested field they
+		// test the same nested object, and groupNestedQueriesByPath can still
+		// merge them with other conditions on that object.
+		filter, err := prepareNestedQuery(state, filter, fieldPath, collection)
+		return filter, true, err
 	}
 
 	if value != nil {

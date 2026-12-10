@@ -117,6 +117,32 @@ func TestNullLiteralComparison(t *testing.T) {
 				{"bool": {"must_not": {"exists": {"field": "actions.action_type"}}}}}}`,
 		},
 		{
+			name:       "terms with values and null on a nested field tests both inside one nested query",
+			collection: "user_behavior",
+			expression: `{"type": "exists", "in_collection": {"type": "nested_collection", "column_name": "actions", "arguments": {}},
+				"predicate": ` + comparison("action_type", "terms", `["click", null]`) + `}`,
+			want: `{"nested": {"path": "actions", "query": {"bool": {"should": [
+				{"terms": {"actions.action_type": ["click"]}},
+				{"bool": {"must_not": {"exists": {"field": "actions.action_type"}}}}
+			]}}}}`,
+		},
+		{
+			name:       "terms with null on a nested field is merged with another condition on the same nested object",
+			collection: "user_behavior",
+			expression: `{"type": "and", "expressions": [
+				{"type": "exists", "in_collection": {"type": "nested_collection", "column_name": "actions", "arguments": {}},
+					"predicate": ` + comparison("action_type", "terms", `["click", null]`) + `},
+				{"type": "exists", "in_collection": {"type": "nested_collection", "column_name": "actions", "arguments": {}},
+					"predicate": ` + comparison("metadata", "match", `"mobile"`) + `}]}`,
+			want: `{"bool": {"must": [{"nested": {"path": "actions", "query": {"bool": {"must": [
+				{"bool": {"should": [
+					{"terms": {"actions.action_type": ["click"]}},
+					{"bool": {"must_not": {"exists": {"field": "actions.action_type"}}}}
+				]}},
+				{"match": {"actions.metadata": "mobile"}}
+			]}}}}]}}`,
+		},
+		{
 			name:       "terms without null is unchanged",
 			collection: "payments",
 			expression: comparison("payment_status", "terms", `["paid"]`),
