@@ -227,11 +227,13 @@ func handleCollectionArguments(arguments map[string]schema.Argument) map[string]
 
 	// Handle search_after
 	if arg, ok := arguments["search_after"]; ok {
-		var value any
-		if literal, err := arg.AsLiteral(); err == nil {
-			value = literal.Value
+		// Elasticsearch rejects "search_after": null, so a null search_after
+		// is left out, the same as when it is not given. DDN sends null for
+		// an omitted searchAfter argument on projects with a compatibility
+		// date of 2025-05-30 or later, and for a null cursor variable.
+		if literal, err := arg.AsLiteral(); err == nil && literal.Value != nil {
+			query["search_after"] = literal.Value
 		}
-		query["search_after"] = value
 
 		// TODO: disable track_total_hits speeds up the query
 		// https://www.elastic.co/guide/en/elasticsearch/reference/current/paginate-search-results.html
