@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.1.2]
 
-- Fix reported vulnerabilities: update Go to 1.27.5, `golang.org/x/net` to v0.64.0 and the image's `busybox` packages to 1.38.0-r12 or later.
+- Fix reported vulnerabilities: update Go to 1.27.5, `golang.org/x/net` to v0.64.0 and the image's `busybox` packages to 1.38.0-r12 or later ([#143](https://github.com/hasura/ndc-elasticsearch/pull/143)).
 
 ## [2.1.1]
 
