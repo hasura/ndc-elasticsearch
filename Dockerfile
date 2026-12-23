@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM golang:1.27.4 AS builder
+FROM golang:1.27.5 AS builder
 
 WORKDIR /app
 COPY go.mod go.sum ./
