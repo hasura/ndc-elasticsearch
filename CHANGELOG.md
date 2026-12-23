@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.2]
+
+- Fix reported vulnerabilities: update Go to 1.27.5, `golang.org/x/net` to v0.64.0 and the image's `busybox` packages to 1.38.0-r12 or later ([#143](https://github.com/hasura/ndc-elasticsearch/pull/143)).
+
 ## [2.1.1]
 
 - Fix relationship lookups when the join key is null on some source rows. An equality lookup whose join key is null matches no documents for that source row, and the other source rows still get their matches, instead of the whole request failing with `field name is null or empty`. A null join key never matches a document, even one whose field is null, so a source row without a key joins to nothing.

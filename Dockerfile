@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM golang:1.27.4 AS builder
+FROM golang:1.27.5 AS builder
 
 WORKDIR /app
 COPY go.mod go.sum ./
@@ -15,7 +15,8 @@ FROM alpine:3
 # Install necessary certificates for the application to run
 RUN apk update && \
     apk upgrade && \
-    apk --no-cache add "ca-certificates>=20261020-r0"
+    apk --no-cache add "ca-certificates>=20261020-r0" \
+        "busybox>=1.38.0-r12" "busybox-binsh>=1.38.0-r12" "ssl_client>=1.38.0-r12"
 
 # Create a safe working directory
 WORKDIR /app
